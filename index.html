@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Pembayaran - AI METI</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: #0b1120;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      color: #fff;
+      overflow-x: hidden;
+      overflow-y: auto;
+      perspective: 1000px;
+    }
+
+    /* === VIDEO BACKGROUND === */
+    #bg-video {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      z-index: -2;
+      opacity: 0.6; /* Dibuat agak transparan agar teks terbaca */
+      filter: blur(3px) brightness(0.7); /* Efek blur & gelap profesional */
+    }
+
+    /* Overlay Gradient untuk mempertegas kontras */
+    .video-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: radial-gradient(circle at center, transparent 0%, #0b1120 100%);
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    /* === ANIMASI BACKGROUND PARTIKEL (Tetap Ada) === */
+    .bg-animation {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      z-index: -1;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .bg-animation span {
+      position: absolute;
+      display: block;
+      background: rgba(255, 255, 255, 0.08);
+      animation: floatUp 15s linear infinite;
+      bottom: -150px;
+      border-radius: 50%;
+      box-shadow: 0 0 20px rgba(255,255,255,0.1);
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+      20% { opacity: 1; }
+      100% { transform: translateY(-100vh) rotate(360deg); opacity: 0; }
+    }
+
+    .bg-animation span:nth-child(1) { left: 10%; width: 40px; height: 40px; animation-duration: 20s; animation-delay: 0s; }
+    .bg-animation span:nth-child(2) { left: 30%; width: 15px; height: 15px; animation-duration: 12s; animation-delay: 2s; }
+    .bg-animation span:nth-child(3) { left: 50%; width: 25px; height: 25px; animation-duration: 18s; animation-delay: 4s; }
+    .bg-animation span:nth-child(4) { left: 70%; width: 10px; height: 10px; animation-duration: 10s; animation-delay: 1s; }
+    .bg-animation span:nth-child(5) { left: 90%; width: 35px; height: 35px; animation-duration: 22s; animation-delay: 5s; }
+
+    /* === TOMBOL MUSIK (MUTE/UNMUTE) === */
+    .music-control {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      width: 45px;
+      height: 45px;
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      z-index: 99;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+      transition: all 0.3s;
+    }
+
+    .music-control:hover { transform: scale(1.1); }
+    .music-control svg { width: 20px; height: 20px; }
+    .music-control .icon-muted { display: none; }
+    .music-control.muted .icon-sound { display: none; }
+    .music-control.muted .icon-muted { display: block; }
+
+    /* Animasi berputar saat musik nyala */
+    @keyframes spinSlow { 100% { transform: rotate(360deg); } }
+    .music-control:not(.muted) svg { animation: spinSlow 3s linear infinite; }
+
+    /* === KARTU UTAMA (3D TILT) === */
+    .container {
+      width: 100%;
+      max-width: 420px;
+      animation: slideUpFade 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      z-index: 1;
+      margin: 20px 0;
+    }
+
+    @keyframes slideUpFade {
+      0% { opacity: 0; transform: translateY(50px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 28px;
+      padding: 28px;
+      box-shadow: 
+        0 30px 60px -15px rgba(0, 0, 0, 0.8),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      transition: transform 0.1s ease, box-shadow 0.3s ease;
+      transform-style: preserve-3d;
+      position: relative;
+    }
+
+    /* Efek Cahaya Mengikuti Kursor */
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: radial-gradient(
+        800px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        rgba(255, 255, 255, 0.08),
+        transparent 40%
+      );
+      border-radius: 28px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .content-wrapper {
+      position: relative;
+      z-index: 1;
+      transform: translateZ(30px);
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #a78bfa, #60a5fa, #a78bfa);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: gradientShift 3s linear infinite;
+      margin-bottom: 6px;
+    }
+
+    @keyframes gradientShift {
+      0% { background-position: 0% center; }
+      100% { background-position: 200% center; }
+    }
+
+    .subtitle {
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    /* === TABS === */
+    .tabs {
+      display: flex;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 6px;
+      border-radius: 16px;
+      margin-bottom: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      position: relative;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 1;
+    }
+
+    .tab.active {
+      color: #fff;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      box-shadow: 0 5px 15px rgba(99, 102, 241, 0.4);
+      transform: scale(1.02);
+    }
+
+    /* === TAB CONTENT === */
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .tab-content.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* === QRIS === */
+    .qr-section {
+      text-align: center;
+      margin-bottom: 20px;
+      background: rgba(255,255,255,0.05);
+      padding: 24px;
+      border-radius: 24px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .qr-image-wrapper {
+      display: inline-block;
+      padding: 14px;
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    .qr-image-wrapper:hover {
+      transform: scale(1.05) translateY(-5px);
+      box-shadow: 0 20px 40px rgba(99, 102, 241, 0.3);
+    }
+
+    .qr-section img {
+      width: 200px;
+      height: 200px;
+      display: block;
+      border-radius: 12px;
+      object-fit: contain;
+    }
+
+    .scan-text {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-top: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-weight: 500;
+      margin-bottom: 15px;
+    }
+
+    /* Tombol Download QRIS */
+    .btn-download {
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 10px 20px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.3s;
+    }
+
+    .btn-download:hover {
+      background: rgba(255, 255, 255, 0.25);
+      transform: translateY(-2px);
+    }
+
+    /* === DANA === */
+    .dana-box {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      border-radius: 24px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 15px 35px rgba(37, 99, 235, 0.3);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .dana-box::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%; width: 50%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      animation: sweep 3s infinite;
+      transform: skewX(-20deg);
+    }
+
+    @keyframes sweep { 100% { left: 200%; } }
+
+    .dana-box .label {
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0.9;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    .dana-box .number {
+      font-size: 28px;
+      font-weight: 800;
+      margin: 10px 0 6px;
+      letter-spacing: 2px;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.2);
+    }
+
+    .dana-box .name {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 24px;
+      background: rgba(255,255,255,0.2);
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .copy-btn {
+      background: #fff;
+      color: #2563eb;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+    }
+
+    .copy-btn:active { transform: scale(0.95); }
+
+    /* === INFO BOX === */
+    .info-box {
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 24px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      font-size: 14px;
+      border-bottom: 1px dashed rgba(255,255,255,0.1);
+    }
+
+    .info-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .info-row:first-child { padding-top: 0; }
+
+    .info-row span { color: #94a3b8; font-weight: 500;}
+    .info-row strong { color: #f8fafc; font-weight: 700; }
+
+    /* === TOMBOL WA ULTIMATE === */
+    .btn-wa {
+      width: 100%;
+      padding: 18px;
+      border: none;
+      border-radius: 18px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 10px 25px rgba(16, 185, 129, 0.4);
+      transform-style: preserve-3d;
+      animation: pulseGlow 2s infinite;
+    }
+
+    @keyframes pulseGlow {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); }
+      70% { box-shadow: 0 0 0 15px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .btn-wa::after {
+      content: '';
+      position: absolute;
+      top: -50%; left: -50%;
+      width: 200%; height: 200%;
+      background: linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,0.3) 50%, rgba(255,255,255,0) 100%);
+      transform: rotate(45deg) translateX(-100%);
+      animation: shimmer 3s infinite;
+    }
+
+    @keyframes shimmer { 100% { transform: rotate(45deg) translateX(100%); } }
+
+    .btn-wa:hover {
+      transform: translateY(-3px) scale(1.02);
+      box-shadow: 0 15px 35px rgba(16, 185, 129, 0.6);
+    }
+    
+    .btn-wa:active { transform: translateY(1px) scale(0.98); }
+    .btn-wa svg { width: 24px; height: 24px; position: relative; z-index: 1; }
+    .btn-wa span { position: relative; z-index: 1; }
+
+    /* Toast Notif */
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #10b981;
+      color: #fff;
+      padding: 14px 28px;
+      border-radius: 50px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 10px 30px rgba(16, 185, 129, 0.4);
+      opacity: 0;
+      transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <!-- 1. VIDEO BACKGROUND (Ganti bg.mp4 dengan nama file video Anda) -->
+  <video autoplay loop muted playsinline id="bg-video">
+    <source src="bg.mp4" type="video/mp4">
+  </video>
+  <div class="video-overlay"></div>
+
+  <!-- 2. AUDIO BACKGROUND (Ganti bgm.mp3 dengan nama file musik Anda) -->
+  <audio id="bg-music" loop>
+    <source src="bgm.mp3" type="audio/mpeg">
+  </audio>
+
+  <!-- 3. TOMBOL MUSIK (Mute/Unmute) -->
+  <div class="music-control muted" id="musicBtn" onclick="toggleMusic()" title="Nyalakan/Matikan Musik">
+    <!-- Icon Sound On -->
+    <svg class="icon-sound" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+    <!-- Icon Sound Off -->
+    <svg class="icon-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path></svg>
+  </div>
+
+  <!-- BACKGROUND PARTIKEL -->
+  <div class="bg-animation">
+    <span></span><span></span><span></span><span></span><span></span>
+  </div>
+
+  <div class="container">
+    <div class="card" id="tiltCard">
+      <div class="content-wrapper">
+        
+        <div class="header">
+          <h1>Pembayaran - AI METI</h1>
+          <p class="subtitle">Silakan pilih metode pembayaran</p>
+        </div>
+
+        <!-- TABS -->
+        <div class="tabs">
+          <button class="tab active" onclick="switchTab('qris', this)">QRIS</button>
+          <button class="tab" onclick="switchTab('dana', this)">DANA</button>
+        </div>
+
+        <!-- TAB QRIS -->
+        <div class="tab-content active" id="tab-qris">
+          <div class="qr-section">
+            <div class="qr-image-wrapper" id="qrisWrapper">
+              <!-- GANTI qris.png DENGAN FOTO QRIS ANDA -->
+              <img id="qrisImage" src="qris.png" alt="QRIS AI METI" crossorigin="anonymous"
+                onerror="this.onerror=null; this.src='https://placehold.co/400x400/1e293b/475569?text=Upload+qris.png'" />
+            </div>
+            <p class="scan-text">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="18" height="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm14 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+              Scan / Simpan gambar QRIS
+            </p>
+            <button class="btn-download" onclick="downloadQRIS()">
+              <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+              Download QRIS
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB DANA -->
+        <div class="tab-content" id="tab-dana">
+          <div class="dana-box">
+            <div class="label">Nomor DANA</div>
+            <div class="number">081949598762</div>
+            <div class="name">a.n AI METI</div>
+            <br>
+            <button class="copy-btn" onclick="copyDana()">
+              <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+              Salin Nomor
+            </button>
+          </div>
+        </div>
+
+        <!-- INFO BOX -->
+        <div class="info-box">
+          <div class="info-row">
+            <span>Merchant</span>
+            <strong>AI METI</strong>
+          </div>
+          <div class="info-row">
+            <span>Penerima</span>
+            <strong>AI METI</strong>
+          </div>
+        </div>
+
+        <!-- TOMBOL WA (Tanpa Teks Otomatis) -->
+        <button class="btn-wa" onclick="konfirmasiWA()">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+          <span>Konfirmasi & Kirim Bukti</span>
+        </button>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIF -->
+  <div class="toast" id="toast">
+    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+    <span id="toastText">Berhasil disalin!</span>
+  </div>
+
+    <script>
+    // ==== KONFIGURASI ====
+    const NOMOR_WA = '6281949598762'; // format WA (62...)
+    const NOMOR_DANA = '081949598762';
+
+    // ==== LOGIKA AUDIO & MUSIK ====
+    const bgMusic = document.getElementById('bg-music');
+    const musicBtn = document.getElementById('musicBtn');
+    let isMusicPlaying = false;
+
+    // Karena browser memblokir autoplay audio bersuara,
+    // kita butuh interaksi pertama dari user (klik di mana saja) untuk menyalakan musik.
+    function attemptPlayMusic() {
+      if (!isMusicPlaying) {
+        bgMusic.volume = 0.5; // Volume 50%
+        bgMusic.play().then(() => {
+          isMusicPlaying = true;
+          musicBtn.classList.remove('muted');
+        }).catch((e) => {
+          console.log("Autoplay diblokir, menunggu interaksi user.");
+        });
+      }
+    }
+
+    // Pasang event listener sekali untuk klik pertama di layar
+    document.addEventListener('click', function initAudio() {
+      attemptPlayMusic();
+      // Hapus listener setelah dipanggil sekali agar tidak ganggu klik tombol lain
+      document.removeEventListener('click', initAudio);
+    }, { once: true });
+
+    // Fungsi tombol Mute/Unmute
+    function toggleMusic(e) {
+      e.stopPropagation(); // Mencegah trigger listener document
+      
+      if (isMusicPlaying) {
+        bgMusic.pause();
+        isMusicPlaying = false;
+        musicBtn.classList.add('muted');
+      } else {
+        bgMusic.play().then(() => {
+          isMusicPlaying = true;
+          musicBtn.classList.remove('muted');
+        });
+      }
+    }
+
+
+    // ==== ANIMASI 3D TILT & CAHAYA KURSOR ====
+    const card = document.getElementById('tiltCard');
+    
+    document.addEventListener('mousemove', (e) => {
+      const x = e.clientX;
+      const y = e.clientY;
+      const centerX = window.innerWidth / 2;
+      const centerY = window.innerHeight / 2;
+      
+      const rotateX = ((y - centerY) / centerY) * -5; 
+      const rotateY = ((x - centerX) / centerX) * 5;
+      
+      card.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+      
+      const rect = card.getBoundingClientRect();
+      const mouseX = x - rect.left;
+      const mouseY = y - rect.top;
+      
+      card.style.setProperty('--mouse-x', `${mouseX}px`);
+      card.style.setProperty('--mouse-y', `${mouseY}px`);
+    });
+
+    document.addEventListener('mouseleave', () => {
+      card.style.transform = `rotateX(0deg) rotateY(0deg)`;
+    });
+
+    // ==== TAB SWITCH ====
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + name).classList.add('active');
+    }
+
+    // ==== COPY DANA ====
+    function copyDana() {
+      navigator.clipboard.writeText(NOMOR_DANA)
+        .then(() => showToast('Nomor DANA disalin!'))
+        .catch(() => {
+          const el = document.createElement('textarea');
+          el.value = NOMOR_DANA;
+          document.body.appendChild(el);
+          el.select();
+          document.execCommand('copy');
+          document.body.removeChild(el);
+          showToast('Nomor DANA disalin!');
+        });
+    }
+
+    // ==== DOWNLOAD QRIS ====
+    function downloadQRIS() {
+      const img = document.getElementById('qrisImage');
+      const link = document.createElement('a');
+      link.href = img.src;
+      
+      let filename = 'QRIS-AI-METI.png';
+      if(img.src.includes('qris.jpg') || img.src.includes('qris.jpeg')) {
+        filename = 'QRIS-AI-METI.jpg';
+      }
+      
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      showToast('QRIS berhasil didownload!');
+    }
+
+    // ==== TOAST ====
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      const text = document.getElementById('toastText');
+      text.innerText = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    // ==== KONFIRMASI WA (TANPA TEKS) ====
+    function konfirmasiWA() {
+      const url = `https://wa.me/${NOMOR_WA}`;
+      window.open(url, '_blank');
+    }
+  </script>
+</body>
+</html>
